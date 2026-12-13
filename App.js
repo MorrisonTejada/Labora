@@ -12,7 +12,15 @@ const money = (n) => "RD$ " + Number(n).toLocaleString("es-DO");
 function Pill({ children, active, onPress }) {
   return <TouchableOpacity onPress={onPress} style={[styles.pill, active && styles.pillActive]}><Text style={[styles.pillText, active && styles.pillTextActive]}>{children}</Text></TouchableOpacity>;
 }
-function categoryEmoji(category) {\n  if (category === "Limpieza") return "🧹";\n  if (category === "Carga y mudanza") return "📦";\n  if (category === "Mantenimiento") return "🛠️";\n  if (category === "Cuidado") return "💚";\n  return "✨";\n}\n\nfunction JobCard({ job, onAction, actionLabel = "Me interesa" }) {
+function categoryEmoji(category) {
+  if (category === "Limpieza") return "🧹";
+  if (category === "Carga y mudanza") return "📦";
+  if (category === "Mantenimiento") return "🛠️";
+  if (category === "Cuidado") return "💚";
+  return "✨";
+}
+
+function JobCard({ job, onAction, actionLabel = "Me interesa" }) {
   return <View style={styles.jobCard}>
     <View style={styles.jobTop}><View style={styles.categoryIcon}><Text style={{fontSize:21}}>{categoryEmoji(job.category)}</Text></View><View style={{flex:1}}><Text style={styles.jobTitle}>{job.title}</Text><Text style={styles.jobMeta}>{job.category} · {job.place}</Text></View></View>
     <Text style={styles.jobDetail}>{job.detail}</Text>
