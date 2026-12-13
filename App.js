@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView, StatusBar, View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, Alert } from "react-native";
 
 const C = { green: "#087F5B", dark: "#102D23", mint: "#E4F5EC", bg: "#F4F8F5", white: "#FFFFFF", muted: "#687A71", line: "#E1EAE4", orange: "#F4A340" };
@@ -41,6 +42,41 @@ export default function App() {
   const [date, setDate] = useState("Flexible");
   const [detail, setDetail] = useState("");
   const [accepted, setAccepted] = useState([]);
+  const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadSavedData = async () => {
+      try {
+        const savedJobs = await AsyncStorage.getItem("@labora/jobs");
+        const savedAccepted = await AsyncStorage.getItem("@labora/accepted");
+        if (mounted && savedJobs) setJobs(JSON.parse(savedJobs));
+        if (mounted && savedAccepted) setAccepted(JSON.parse(savedAccepted));
+      } catch (error) {
+        console.warn("No se pudieron cargar los datos guardados de LABORA.", error);
+      } finally {
+        if (mounted) setStorageReady(true);
+      }
+    };
+    loadSavedData();
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    const saveData = async () => {
+      try {
+        await AsyncStorage.multiSet([
+          ["@labora/jobs", JSON.stringify(jobs)],
+          ["@labora/accepted", JSON.stringify(accepted)]
+        ]);
+      } catch (error) {
+        console.warn("No se pudieron guardar los datos de LABORA.", error);
+      }
+    };
+    saveData();
+  }, [jobs, accepted, storageReady]);
+
   const categories = ["Todos", "Limpieza", "Mantenimiento", "Carga y mudanza", "Cuidado", "Otros"];
   const visibleJobs = useMemo(() => jobs.filter(j => (filter === "Todos" || j.category === filter) && (j.title + j.category + j.place).toLowerCase().includes(search.toLowerCase())), [jobs, filter, search]);
 
@@ -52,7 +88,7 @@ export default function App() {
     const newJob = { id: String(Date.now()), title: title.trim(), category, place: place.trim(), date, price: Number(price), detail: detail.trim() || "Detalles por confirmar con el cliente.", status: "Disponible" };
     setJobs(current => [newJob, ...current]);
     setTitle(""); setPrice(""); setDetail(""); setTab("Trabajos");
-    Alert.alert("¡Trabajo publicado!", "Tu oferta ya aparece en la lista de demostración.");
+    Alert.alert("¡Trabajo publicado!", "Tu oferta se guardó en este teléfono. Todavía no se comparte con otros usuarios.");
   };
   const interest = (job) => {
     setAccepted(current => current.includes(job.id) ? current : [...current, job.id]);
@@ -79,7 +115,7 @@ puede estar cerca."}</Text><Text style={styles.heroText}>{role === "Cliente" ? "
         <View style={styles.statsRow}><View style={styles.statCard}><Text style={styles.statNum}>{jobs.length}</Text><Text style={styles.statLabel}>Trabajos de muestra</Text></View><View style={styles.statCard}><Text style={styles.statNum}>RD$</Text><Text style={styles.statLabel}>Precios en pesos</Text></View><View style={styles.statCard}><Text style={styles.statNum}>🇩🇴</Text><Text style={styles.statLabel}>Hecho para RD</Text></View></View>
         <View style={styles.sectionHeader}><View><Text style={styles.sectionTitle}>Oportunidades recientes</Text><Text style={styles.sectionSub}>Ejemplos para probar la app</Text></View><TouchableOpacity onPress={() => setTab("Trabajos")}><Text style={styles.seeAll}>Ver todas →</Text></TouchableOpacity></View>
         {jobs.slice(0,2).map(job => <JobCard key={job.id} job={job} onAction={interest} actionLabel={role === "Cliente" ? "Ver trabajo" : accepted.includes(job.id) ? "Me interesa ✓" : "Me interesa"} />)}
-        <View style={styles.note}><Text style={styles.noteIcon}>🔒</Text><Text style={styles.noteText}>Prototipo inicial: los trabajos se guardan solo mientras esta app está abierta. Todavía no hay cuentas ni base de datos en la nube.</Text></View>
+        <View style={styles.note}><Text style={styles.noteIcon}>🔒</Text><Text style={styles.noteText}>Los trabajos y tus intereses se guardan en este teléfono aunque cierres la app. Todavía no se sincronizan con otros teléfonos.</Text></View>
       </>}
       {tab === "Trabajos" && <>
         <Text style={styles.pageTitle}>Trabajos disponibles</Text><Text style={styles.pageSub}>Encuentra una oportunidad que encaje contigo.</Text>
@@ -97,13 +133,13 @@ puede estar cerca."}</Text><Text style={styles.heroText}>{role === "Cliente" ? "
           <Text style={styles.label}>¿Cuándo?</Text><View style={styles.dateRow}>{["Hoy","Mañana","Flexible"].map(d=><Pill key={d} active={date===d} onPress={()=>setDate(d)}>{d}</Pill>)}</View>
           <Text style={styles.label}>Detalles adicionales</Text><TextInput value={detail} onChangeText={setDetail} placeholder="Describe las tareas, duración o materiales..." multiline style={[styles.input, styles.textArea]} placeholderTextColor="#8A9992" />
           <TouchableOpacity style={styles.submitButton} onPress={publish}><Text style={styles.submitButtonText}>Publicar trabajo  →</Text></TouchableOpacity>
-          <Text style={styles.formHint}>* Campos obligatorios. Publicación de demostración, sin envío a internet.</Text>
+          <Text style={styles.formHint}>* Campos obligatorios. El trabajo se guarda en este teléfono, no se publica en internet.</Text>
         </View>
       </>}
       {tab === "Perfil" && <>
         <Text style={styles.pageTitle}>Mi perfil</Text><Text style={styles.pageSub}>Así se verá tu espacio personal en LABORA.</Text>
         <View style={styles.profileCard}><View style={styles.avatar}><Text style={{fontSize:32}}>{role === "Cliente" ? "🙂" : "🧑‍🔧"}</Text></View><Text style={styles.profileName}>{role === "Cliente" ? "Nuevo cliente" : "Nuevo trabajador"}</Text><Text style={styles.pageSub}>Cuenta de demostración · República Dominicana</Text><View style={styles.profileLine}/><Text style={styles.label}>Tipo de cuenta</Text><View style={styles.profileRoles}><Pill active={role==="Cliente"} onPress={()=>setRole("Cliente")}>Cliente</Pill><Pill active={role==="Trabajador"} onPress={()=>setRole("Trabajador")}>Trabajador</Pill></View><View style={styles.profileLine}/><Text style={styles.label}>Tus habilidades</Text><Text style={styles.pageSub}>En la siguiente versión podrás añadir servicios, experiencia, horario y zona de trabajo.</Text><TouchableOpacity style={styles.submitButton} onPress={()=>Alert.alert("Próximamente","El registro real y la edición del perfil se añadirán al conectar una base de datos.")}><Text style={styles.submitButtonText}>Completar perfil  →</Text></TouchableOpacity></View>
-        <View style={styles.note}><Text style={styles.noteIcon}>☁️</Text><Text style={styles.noteText}>El código vive en GitHub, pero los perfiles y trabajos aún no se sincronizan entre teléfonos. Eso requiere conectar un servicio de base de datos.</Text></View>
+        <View style={styles.note}><Text style={styles.noteIcon}>☁️</Text><Text style={styles.noteText}>Los trabajos se guardan en este teléfono. Los perfiles y la sincronización entre teléfonos requieren una base de datos en la nube.</Text></View>
       </>}
     </ScrollView>
     <View style={styles.tabBar}>{[["Inicio","⌂"],["Trabajos","▤"],["Publicar","＋"],["Perfil","◉"]].map(([name,icon])=><TouchableOpacity key={name} onPress={()=>setTab(name)} style={styles.tabItem}><Text style={[styles.tabIcon, tab===name && styles.tabIconActive]}>{icon}</Text><Text style={[styles.tabLabel, tab===name && styles.tabLabelActive]}>{name}</Text>{tab===name && <View style={styles.tabDot}/>}</TouchableOpacity>)}</View>
